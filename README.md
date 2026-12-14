@@ -1,42 +1,145 @@
+# OpenDeck / Stream Deck: Hardware Sensors for Linux
 
-# Stream Deck: Open Hardware Monitor Sensor
+A port of [streamdeck-ohs](https://github.com/atcurtis/streamdeck-ohs) for Linux. Instead of
+reading [Open Hardware Monitor](https://openhardwaremonitor.org/)'s HTTP endpoint, each key shows a
+live reading from:
 
-A simple plugin to make available the data from [Open Hardware Monitor](https://openhardwaremonitor.org/)
- as a Javascript plugin for [Stream Deck](https://developer.elgato.com/documentation/stream-deck/).
+- **System** (`/proc`, the same data `top`, `free` and `uptime` show): total and per-thread CPU
+  usage, average and fastest core clock, 1/5/15-minute load average, memory and swap usage.
+- **lm-sensors** (`/sys/class/hwmon`, the files `sensors` reads, honouring `sensors.conf`
+  labels and computes): temperatures, fan speeds, voltages, power, current and fan PWM duty (%)
+  for every hardware-monitoring chip the kernel has a driver for.
+- **Disks** (`/proc/diskstats`, like `iostat`): per drive read/write MB/s, IOPS, utilization %,
+  read/write latency and queue depth; plus used/free space for each mounted filesystem (like `df`).
+- **Network** (`/proc/net/dev`, like `ip -s link`): per interface download/upload in bps
+  (auto-scaled to Kbps/Mbps/Gbps; graph min/max are entered in Mbit/s), packets/s,
+  errors and drops/s, link state, link speed and utilization %; Wi-Fi signal, quality and
+  bitrate while connected.
+- **UPS / batteries** (`upower -d`, at most every 30 s): charge, runtime left, time to full, state (Charged /
+  Charging / On battery), plus power, voltage and temperature where the device reports them.
+  USB UPSes such as APC Back-UPS are picked up by UPower with no extra setup.
+- **UPS (NUT)** (upsd's network protocol on localhost:3493, like `upsc`): load %, load power (W), battery charge/voltage/runtime, input and
+  output voltage/frequency, status. Needs NUT running; `sudo scripts/setup-nut.sh` sets it up
+  for a USB UPS. NUT takes the UPS over from UPower, so use one or the other.
+- **NVIDIA** (one long-running `nvidia-smi --loop-ms` while a key needs it): GPU and memory temperature, GPU, memory, encoder and
+  decoder load, VRAM used/free/total/%, power draw and limit, fan speed, and clocks, for every GPU.
 
-Requires Stream Deck 4.1 or later.
+Built for [OpenDeck](https://github.com/nekename/OpenDeck). It should also run on any host that
+supports Node.js plugins with the Stream Deck SDK v2 protocol.
 
-# Description
+## Features
 
-`Open Hardware Monitor Sensor` is a complete plugin that
-- fetch data from the running Open Hardware Monitor process
-- permits multiple instances of the plugin to enable displaying multiple data points.
-  
-# Pictures
-![StreamDeck](https://github.com/atcurtis/streamdeck-ohs/blob/master/Screenshot%202023-03-05%20230412.png?raw=true)
-![App view](https://github.com/atcurtis/streamdeck-ohs/blob/master/Screenshot%202023-03-05%20230549.png?raw=true)
+- Multiple keys, each showing a different sensor
+- Four display styles carried over from the original: **Text**, **Dial**, **Line** graph and **Fill** graph
+- Configurable colours and an optional fixed min/max range. With no range set, the plugin uses
+  the min and max observed since it started, like OHM's Min/Max columns.
+- An optional caption on each key, with a choice of font, size, colour, top/bottom position and bold
+- Pressing a key clears its graph and resets the observed range
+- No npm dependencies
+- Light on the system; see [Performance](#performance)
 
-## Features:
+## Requirements
 
-Features:
+- Linux. For motherboard sensors, the right kernel drivers loaded (`sensors-detect` from
+  lm-sensors finds them; the `sensors` program itself isn't needed). For NVIDIA readings, the
+  NVIDIA driver with `nvidia-smi`.
+- Node.js 22+ on `PATH` (OpenDeck launches the plugin with `node`)
 
-- code written in Javascript
-- free
+## Build and install
 
-----
+```sh
+npm run build            # assemble dist/io.github.klaframboise.opendeck-sensors.sdPlugin
+npm run install-plugin   # build, then copy it into ~/.config/opendeck/plugins/
+npm run package          # build, then zip dist/io.github.klaframboise.opendeck-sensors.streamDeckPlugin (needs `zip`)
+```
 
-### Pre-requisites
+No dependencies to install. After `install-plugin`, restart OpenDeck and drag
+**Hardware Sensors → Hardware Sensor** onto a key. If a source fails, the property inspector
+lists the error. The `.streamDeckPlugin` file can be installed from OpenDeck's plugin manager.
 
-- Open Hardware Monitor/Libre Hardware Monitor is required to be running in the background with its HTTP port open.
-- Configure your Hardware Monitor to use port 8085 ( see [openhardware.js line 19](https://github.com/atcurtis/streamdeck-ohs/blob/master/Sources/org.xiphis.ohs.sdPlugin/propertyinspector/js/openhardware.js#L19) )
+OpenDeck refuses (HTTP 403) to serve plugin files whose real path is outside its plugins
+folder, so install a copy, never a symlink to `dist/`.
 
-### Where to find Open Hardware Monitor/Libre Hardware Monitor
-- Official but outdated, Open Hardware Monitor source: [https://github.com/openhardwaremonitor/openhardwaremonitor](https://openhardwaremonitor.org/downloads/)
-- Active Open Hardware Monitor fork: [https://github.com/hexagon-oss/openhardwaremonitor/releases](https://github.com/hexagon-oss/openhardwaremonitor/releases)
-- Libre Hardware Monitor, another fork of Open Hardware Monitor: [https://github.com/LibreHardwareMonitor/LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+## Layout
 
-Note: There may be issues with using the official Open Hardware Monitor on modern computers since it has not been maintained since 2020. Please use one of the forks.
+```
+src/                         this plugin's code, laid out as in the bundle
+  manifest.json, en.json
+  bin/plugin.js              websocket protocol, per-key state, polling
+  bin/render.js              SVG renderers for text/dial/line/fill
+  bin/sources/index.js       source registry, fetchAll(want)
+  bin/sources/system.js      /proc/stat, meminfo, loadavg, cpuinfo
+  bin/sources/disk.js        /proc/diskstats, statfs
+  bin/sources/net.js         /proc/net/dev, /sys/class/net, /proc/net/wireless (iw for bitrate)
+  bin/sources/hwmon.js       /sys/class/hwmon + sensors.conf
+  bin/sources/nvidia.js      long-running nvidia-smi
+  bin/sources/upower.js      upower -d (cached)
+  bin/sources/nut.js         upsd TCP client
+  propertyinspector/index.html  settings UI
+upstream/                    unchanged files from the original plugin (icons, sdpi.css); see upstream/README.md
+scripts/build.mjs            build / package / install
+scripts/setup-nut.sh         NUT setup for a USB UPS
+dist/                        build output (not checked in)
+```
 
-## To-Do:
+Devices are discovered at runtime; nothing about a specific machine is hard-coded. The sensor
+IDs saved in key settings are built from identifiers that survive reboots and replugging, never
+from names the kernel assigns in probe order:
 
-- Improve properties UI
+| Source | ID | Stable part |
+|---|---|---|
+| System | `system/cpu/total`, `system/memory/percent` | fixed names |
+| Disks | `disk/id:<by-id name>/read-mbps` | udev `/dev/disk/by-id` model + serial (not `nvme0n1`/`sda`) |
+| Filesystems | `disk/mount:<mountpoint>/used-percent` | mount point |
+| Network | `net/<interface>/rx-bps` | systemd predictable interface name |
+| lm-sensors | `sensors/<chip>/<feature>/<subfeature>` | chip name minus runtime parts: I2C bus number and HID sequence number are dropped (`spd5118-i2c-7-53` → `spd5118-i2c-53`, `x53-hid-3-a` → `x53-hid`) |
+| NVIDIA | `nvidia-smi/<GPU UUID>/<query field>` | GPU UUID (not the index) |
+| UPower | `upower/<type>:<serial>/percentage` | device serial number (not `ups_hiddev2`) |
+| NUT | `nut/<ups name>/ups.load` | UPS name from `ups.conf` |
+
+Keys saved with the older index-based IDs are migrated to these automatically the first time the
+plugin sees them.
+
+## Performance
+
+The plugin is meant to cost next to nothing while it runs:
+
+- **Nothing runs unless a key needs it.** Polling (once a second) happens only while a visible
+  key shows a sensor, and each poll reads only the files behind the sensors on screen: a CPU
+  key reads `/proc/stat`, a coolant key reads one `temp*_input` file. With no sensor keys
+  visible the plugin makes no reads at all.
+- **Files and sockets, not programs.** System, disk, network and motherboard sensors come
+  straight from `/proc` and `/sys`; NUT is queried over its local TCP socket. Programs are run
+  only where Linux offers no file interface:
+  - `nvidia-smi`: NVIDIA exposes GPU data only through its NVML library, so one `nvidia-smi`
+    runs in loop mode while a GPU key is visible and is stopped 5 s after the last one goes.
+  - `upower -d`: at most every 30 s (UPower's own refresh period), only for UPower keys.
+  - `iw`: only for the Wi-Fi bitrate readings, at most every 5 s.
+- **Unchanged images aren't re-sent**, so OpenDeck doesn't re-rasterise a key whose text
+  hasn't changed.
+- The full scan of every source happens only when the property inspector asks for the sensor
+  list.
+
+Measured CPU per one-second poll for two typical keys of each kind, before and after these
+changes: lm-sensors 12.3 → 1.3 ms, NVIDIA 41 → 4.6 ms, NUT 8.8 → 1.3 ms; the `/proc` sources
+were already 1–2 ms.
+
+## Credits
+
+This is a port of [streamdeck-ohs](https://github.com/atcurtis/streamdeck-ohs), the Open
+Hardware Monitor plugin for Stream Deck by Antony T Curtis (Xiphis) and contributors; its
+history is kept in this repository's git log. The plugin's icons and the property inspector
+stylesheet are theirs (the stylesheet originally from Elgato's plugin template) and are kept
+unchanged in [`upstream/`](upstream/README.md), which also lists the `src/` files derived from
+the original. Licensed under the MIT License, see [`LICENSE`](LICENSE).
+
+## Differences from the original
+
+- Linux sources (`/proc`, hwmon, disks, network, NVIDIA, UPS) instead of Open Hardware
+  Monitor's HTTP endpoint.
+- It's a separate plugin with its own ID, `io.github.klaframboise.opendeck-sensors`, so it installs alongside the OHM
+  version. Keys set up with the old plugin need to be configured again.
+- The backend is Node.js instead of an HTML page: a browser sandbox can't read `/sys` or run
+  `nvidia-smi`. Keys are rendered as SVG instead of on a `<canvas>`, so `pureknob.js` is gone,
+  and the property inspector no longer needs the Elgato SDK submodule.
+- Released bundles are built with `npm run package` rather than checked in.

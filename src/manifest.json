@@ -1,0 +1,38 @@
+{
+  "Actions": [
+    {
+      "Icon": "action/images/actionimage",
+      "Name": "Hardware Sensor",
+      "States": [
+        {
+          "Image": "action/images/action"
+        }
+      ],
+      "Tooltip": "Show an lm-sensors or nvidia-smi reading",
+      "UUID": "io.github.klaframboise.opendeck-sensors.action",
+      "PropertyInspectorPath": "propertyinspector/index.html"
+    }
+  ],
+  "SDKVersion": 2,
+  "Author": "klaframboise",
+  "CodePath": "bin/plugin.js",
+  "Nodejs": {
+    "Version": "22"
+  },
+  "PropertyInspectorPath": "propertyinspector/index.html",
+  "Description": "Hardware sensor readings from lm-sensors and nvidia-smi",
+  "Name": "Hardware Sensors",
+  "Icon": "action/images/action",
+  "Category": "System",
+  "URL": "https://github.com/klaframboise/opendeck-sensors",
+  "Version": "2.0.0",
+  "OS": [
+    {
+      "Platform": "linux",
+      "MinimumVersion": "1"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "4.1"
+  }
+}

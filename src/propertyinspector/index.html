@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Hardware Sensors Property Inspector</title>
+  <link rel="stylesheet" href="css/sdpi.css">
+</head>
+<body>
+  <div class="sdpi-wrapper">
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Sensor</div>
+      <select class="sdpi-item-value select" id="sensor_name">
+        <option value="">Loading…</option>
+      </select>
+    </div>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label empty"></div>
+      <button class="sdpi-item-value" id="refresh">Refresh sensor list</button>
+    </div>
+
+    <div class="sdpi-item" id="errors_item" style="display:none">
+      <div class="sdpi-item-label">Errors</div>
+      <div class="sdpi-item-value" id="errors" style="white-space:pre-wrap"></div>
+    </div>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Display</div>
+      <select class="sdpi-item-value select" id="sensor_type">
+        <option value="text">Text</option>
+        <option value="knob">Dial</option>
+        <option value="line">Line</option>
+        <option value="fill">Fill</option>
+      </select>
+    </div>
+
+    <hr/>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Label</div>
+      <input type="text" class="sdpi-item-value" id="sensor_label" placeholder="e.g. CPU" maxlength="32">
+    </div>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Font</div>
+      <select class="sdpi-item-value select" id="sensor_label_font">
+        <option value="">Default (Fira Sans)</option>
+        <option value="Open Sans">Open Sans</option>
+        <option value="Liberation Sans">Liberation Sans</option>
+        <option value="Archivo Black">Archivo Black</option>
+        <option value="Anton">Anton (condensed)</option>
+        <option value="Tinos">Tinos (serif)</option>
+        <option value="Courier Prime">Courier Prime (mono)</option>
+        <option value="Comic Neue">Comic Neue</option>
+        <option value="DejaVu Sans">DejaVu Sans</option>
+        <option value="Ubuntu">Ubuntu</option>
+      </select>
+    </div>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Size</div>
+      <input type="number" class="sdpi-item-value" id="sensor_label_size" min="6" max="72" step="1" value="18">
+    </div>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Colour</div>
+      <input type="color" class="sdpi-item-value" id="sensor_label_colour" value="#ffffff">
+    </div>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Position</div>
+      <select class="sdpi-item-value select" id="sensor_label_position">
+        <option value="top">Top</option>
+        <option value="bottom">Bottom</option>
+      </select>
+    </div>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Bold</div>
+      <div class="sdpi-item-value">
+        <input type="checkbox" id="sensor_label_bold">
+        <label for="sensor_label_bold"><span></span></label>
+      </div>
+    </div>
+
+    <hr/>
+
+    <table class="noborder">
+      <tr>
+        <td class="noborder" style="vertical-align:top">
+          <div class="sdpi-item">
+            <div class="sdpi-item-label">Background</div>
+            <input type="color" class="sdpi-item-value" id="sensor_background" value="#000000">
+          </div>
+          <div class="sdpi-item">
+            <div class="sdpi-item-label">Filling</div>
+            <input type="color" class="sdpi-item-value" id="sensor_fillcolour" value="#ff8800">
+          </div>
+          <div class="sdpi-item">
+            <div class="sdpi-item-label">Gradicule</div>
+            <input type="color" class="sdpi-item-value" id="sensor_gradicule" value="#181818">
+          </div>
+        </td>
+        <td class="noborder" style="vertical-align:top">
+          <div class="sdpi-item">
+            <div class="sdpi-item-label">Foreground</div>
+            <input type="color" class="sdpi-item-value" id="sensor_foreground" value="#ff8800">
+          </div>
+          <div class="sdpi-item">
+            <div class="sdpi-item-label">Value Text</div>
+            <input type="color" class="sdpi-item-value" id="sensor_valuecolour" value="#ff8800">
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <hr/>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Minimum Value</div>
+      <input type="number" class="sdpi-item-value" id="sensor_minimum" placeholder="observed min">
+    </div>
+
+    <div class="sdpi-item">
+      <div class="sdpi-item-label">Maximum Value</div>
+      <input type="number" class="sdpi-item-value" id="sensor_maximum" placeholder="observed max">
+    </div>
+
+  </div>
+
+  <script>
+    'use strict';
+
+    const FIELDS = [
+      'sensor_name', 'sensor_type', 'sensor_background', 'sensor_foreground',
+      'sensor_gradicule', 'sensor_fillcolour', 'sensor_valuecolour',
+      'sensor_minimum', 'sensor_maximum',
+      'sensor_label', 'sensor_label_font', 'sensor_label_size', 'sensor_label_colour',
+      'sensor_label_position', 'sensor_label_bold',
+    ];
+    let SOURCE_NAMES = {}; // filled from the plugin's sendToPropertyInspector payload
+
+    let socket = null;
+    let uuid = null;
+    let action = null;
+    let settings = {};
+
+    function send(event, payload) {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ event, context: uuid, action, payload }));
+      }
+    }
+
+    function requestSensors() {
+      send('sendToPlugin', { request: 'listSensors' });
+    }
+
+    function showSettings() {
+      for (const id of FIELDS) {
+        const el = document.getElementById(id);
+        if (settings[id] === undefined || id === 'sensor_name') continue;
+        if (el.type === 'checkbox') el.checked = settings[id] === 'true';
+        else el.value = settings[id];
+      }
+    }
+
+    function populateSensors(sensors, errors) {
+      const select = document.getElementById('sensor_name');
+      select.innerHTML = '';
+      select.appendChild(new Option(sensors.length ? '— choose a sensor —' : 'No sensors found', ''));
+
+      const groups = {};
+      for (const s of sensors) {
+        const src = s.id.split('/', 1)[0];
+        if (!groups[src]) {
+          groups[src] = document.createElement('optgroup');
+          groups[src].label = SOURCE_NAMES[src] || src;
+          select.appendChild(groups[src]);
+        }
+        groups[src].appendChild(new Option(`${s.label}  (${s.text})`, s.id));
+      }
+
+      let current = settings.sensor_name || '';
+      if (current && !sensors.some((s) => s.id === current)) {
+        // A key saved by an older version: show the reading it now maps to.
+        const renamed = sensors.find((s) => (s.aliases || []).includes(current));
+        if (renamed) current = renamed.id;
+        else select.appendChild(new Option(`${current} (unavailable)`, current));
+      }
+      select.value = current;
+
+      const msgs = Object.entries(errors || {}).map(([src, err]) => `${SOURCE_NAMES[src] || src}: ${err}`);
+      document.getElementById('errors_item').style.display = msgs.length ? '' : 'none';
+      document.getElementById('errors').textContent = msgs.join('\n');
+    }
+
+    for (const id of FIELDS) {
+      const el = document.getElementById(id);
+      // Text fields update the key as you type; everything else on change.
+      el.addEventListener(el.type === 'text' ? 'input' : 'change', () => {
+        settings[id] = el.type === 'checkbox' ? String(el.checked) : el.value;
+        send('setSettings', settings);
+      });
+    }
+    document.getElementById('refresh').addEventListener('click', requestSensors);
+
+    // Called by Stream Deck / OpenDeck when the inspector is loaded.
+    // eslint-disable-next-line no-unused-vars
+    function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo, inActionInfo) {
+      uuid = inUUID;
+      const actionInfo = JSON.parse(inActionInfo || '{}');
+      action = actionInfo.action;
+      settings = (actionInfo.payload && actionInfo.payload.settings) || {};
+      showSettings();
+
+      socket = new WebSocket(`ws://127.0.0.1:${inPort}`);
+      socket.onopen = () => {
+        socket.send(JSON.stringify({ event: inRegisterEvent, uuid: inUUID }));
+        requestSensors();
+      };
+      socket.onmessage = (msg) => {
+        const jsn = JSON.parse(msg.data);
+        if (jsn.event === 'sendToPropertyInspector' && jsn.payload && jsn.payload.sensors) {
+          SOURCE_NAMES = jsn.payload.sources || SOURCE_NAMES;
+          populateSensors(jsn.payload.sensors, jsn.payload.errors);
+        } else if (jsn.event === 'didReceiveSettings') {
+          settings = (jsn.payload && jsn.payload.settings) || {};
+          showSettings();
+        }
+      };
+    }
+  </script>
+</body>
+</html>

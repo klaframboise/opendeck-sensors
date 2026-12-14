@@ -1,0 +1,9 @@
+{
+  "Description": "Hardware sensor readings from lm-sensors and nvidia-smi",
+  "Name": "Hardware Sensors",
+  "Category": "System",
+  "io.github.klaframboise.opendeck-sensors.action": {
+    "Name": "Hardware Sensor",
+    "Tooltip": "Show an lm-sensors or nvidia-smi reading"
+  }
+}
