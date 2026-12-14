@@ -1,11 +1,12 @@
 {
   "name": "opendeck-sensors",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "OpenDeck / Stream Deck plugin showing Linux hardware sensors: /proc, hwmon, disks, network, NVIDIA and UPS (port of streamdeck-ohs)",
   "license": "MIT",
   "author": "klaframboise",
   "pluginId": "io.github.klaframboise.opendeck-sensors",
+  "type": "commonjs",
   "engines": {
     "node": ">=22"
   },

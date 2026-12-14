@@ -5,13 +5,19 @@
 //   node scripts/build.mjs package    build, then zip dist/<id>.streamDeckPlugin (needs `zip`)
 //   node scripts/build.mjs install    build, then copy into ~/.config/opendeck/plugins/
 //
-// The bundle is upstream/ (assets kept from the original plugin) overlaid with
-// src/ (this plugin's code). Design sources and docs in upstream/ are left out.
+// Repository -> bundle:
+//   plugin/        -> ./                      manifest, localization, property inspector
+//   src/           -> bin/                    Node.js code (manifest CodePath: bin/plugin.js)
+//   vendor/icons/  -> action/images/          icons from streamdeck-ohs (*.png only)
+//   vendor/sdpi/   -> propertyinspector/css/  Elgato's property inspector styles
+//
+// The bundle paths are part of the plugin's interface: OpenDeck stores the icon
+// and property inspector paths of every placed key, so they must not change.
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -21,15 +27,22 @@ const bundleName = `${id}.sdPlugin`;
 const dist = join(root, 'dist');
 const bundle = join(dist, bundleName);
 
-const EXCLUDE = new Set(['README.md', 'screenshots']);
-const EXCLUDE_EXT = ['.sketch'];
-const keep = (src) => !EXCLUDE.has(basename(src)) && !EXCLUDE_EXT.some((e) => src.endsWith(e));
+const LAYOUT = [
+    // [repository dir, bundle dir, file filter]
+    ['plugin', '.', () => true],
+    ['src', 'bin', () => true],
+    ['vendor/icons', 'action/images', (f) => !/\.[a-z0-9]+$/i.test(f) || f.endsWith('.png')],
+    ['vendor/sdpi', 'propertyinspector/css', () => true],
+];
 
 function build() {
     rmSync(bundle, { recursive: true, force: true });
     mkdirSync(bundle, { recursive: true });
-    cpSync(join(root, 'upstream'), bundle, { recursive: true, filter: keep });
-    cpSync(join(root, 'src'), bundle, { recursive: true });
+    for (const [from, to, keep] of LAYOUT) {
+        cpSync(join(root, from), join(bundle, to), { recursive: true, filter: keep });
+    }
+    // Pin the module format so a package.json in a parent directory can't change it.
+    writeFileSync(join(bundle, 'bin', 'package.json'), `${JSON.stringify({ type: 'commonjs' }, null, 2)}\n`);
     console.log(`built ${bundle}`);
 }
 
@@ -52,7 +65,10 @@ function install() {
 }
 
 const cmd = process.argv[2] || 'build';
+if (!['build', 'package', 'install'].includes(cmd)) {
+    console.error(`unknown command: ${cmd} (expected build, package or install)`);
+    process.exit(1);
+}
 build();
 if (cmd === 'package') packageZip();
-else if (cmd === 'install') install();
-else if (cmd !== 'build') throw new Error(`unknown command: ${cmd}`);
+if (cmd === 'install') install();

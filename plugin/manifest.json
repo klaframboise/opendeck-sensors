@@ -21,11 +21,11 @@
   },
   "PropertyInspectorPath": "propertyinspector/index.html",
   "Description": "Hardware sensor readings from lm-sensors and nvidia-smi",
-  "Name": "Hardware Sensors",
+  "Name": "OpenDeck Sensors",
   "Icon": "action/images/action",
   "Category": "System",
   "URL": "https://github.com/klaframboise/opendeck-sensors",
-  "Version": "2.0.0",
+  "Version": "1.0.0",
   "OS": [
     {
       "Platform": "linux",

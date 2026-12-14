@@ -1,4 +1,4 @@
-# OpenDeck / Stream Deck: Hardware Sensors for Linux
+# OpenDeck Sensors: hardware sensors for Linux on OpenDeck / Stream Deck
 
 A port of [streamdeck-ohs](https://github.com/atcurtis/streamdeck-ohs) for Linux. Instead of
 reading [Open Hardware Monitor](https://openhardwaremonitor.org/)'s HTTP endpoint, each key shows a
@@ -54,7 +54,7 @@ npm run package          # build, then zip dist/io.github.klaframboise.opendeck-
 ```
 
 No dependencies to install. After `install-plugin`, restart OpenDeck and drag
-**Hardware Sensors → Hardware Sensor** onto a key. If a source fails, the property inspector
+**OpenDeck Sensors → Hardware Sensor** onto a key. If a source fails, the property inspector
 lists the error. The `.streamDeckPlugin` file can be installed from OpenDeck's plugin manager.
 
 OpenDeck refuses (HTTP 403) to serve plugin files whose real path is outside its plugins
@@ -63,24 +63,32 @@ folder, so install a copy, never a symlink to `dist/`.
 ## Layout
 
 ```
-src/                         this plugin's code, laid out as in the bundle
+src/                         plugin code (Node.js, CommonJS)
+  plugin.js                  entry point: websocket protocol, per-key state, polling
+  render.js                  SVG renderers for text/dial/line/fill
+  sources/index.js           source registry, fetchAll(want)
+  sources/system.js          /proc/stat, meminfo, loadavg, cpuinfo
+  sources/disk.js            /proc/diskstats, statfs
+  sources/net.js             /proc/net/dev, /sys/class/net, /proc/net/wireless (iw for bitrate)
+  sources/hwmon.js           /sys/class/hwmon + sensors.conf
+  sources/nvidia.js          long-running nvidia-smi
+  sources/upower.js          upower -d (cached)
+  sources/nut.js             upsd TCP client
+plugin/                      static files copied into the bundle as-is
   manifest.json, en.json
-  bin/plugin.js              websocket protocol, per-key state, polling
-  bin/render.js              SVG renderers for text/dial/line/fill
-  bin/sources/index.js       source registry, fetchAll(want)
-  bin/sources/system.js      /proc/stat, meminfo, loadavg, cpuinfo
-  bin/sources/disk.js        /proc/diskstats, statfs
-  bin/sources/net.js         /proc/net/dev, /sys/class/net, /proc/net/wireless (iw for bitrate)
-  bin/sources/hwmon.js       /sys/class/hwmon + sensors.conf
-  bin/sources/nvidia.js      long-running nvidia-smi
-  bin/sources/upower.js      upower -d (cached)
-  bin/sources/nut.js         upsd TCP client
   propertyinspector/index.html  settings UI
-upstream/                    unchanged files from the original plugin (icons, sdpi.css); see upstream/README.md
+vendor/                      third-party files kept unmodified; see vendor/README.md
+  icons/                     plugin and action icons (from streamdeck-ohs)
+  sdpi/                      property inspector styles (Elgato's plugin template)
 scripts/build.mjs            build / package / install
 scripts/setup-nut.sh         NUT setup for a USB UPS
 dist/                        build output (not checked in)
 ```
+
+`scripts/build.mjs` assembles the bundle: `plugin/` at its root, `src/` as `bin/`,
+`vendor/icons/` as `action/images/` and `vendor/sdpi/` as `propertyinspector/css/`. Those bundle
+paths are stored by OpenDeck for every placed key, so they stay fixed even if the repository
+layout changes.
 
 Devices are discovered at runtime; nothing about a specific machine is hard-coded. The sensor
 IDs saved in key settings are built from identifiers that survive reboots and replugging, never
@@ -130,8 +138,8 @@ This is a port of [streamdeck-ohs](https://github.com/atcurtis/streamdeck-ohs), 
 Hardware Monitor plugin for Stream Deck by Antony T Curtis (Xiphis) and contributors; its
 history is kept in this repository's git log. The plugin's icons and the property inspector
 stylesheet are theirs (the stylesheet originally from Elgato's plugin template) and are kept
-unchanged in [`upstream/`](upstream/README.md), which also lists the `src/` files derived from
-the original. Licensed under the MIT License, see [`LICENSE`](LICENSE).
+unchanged in [`vendor/`](vendor/README.md), which also lists the files in `src/` and `plugin/`
+derived from the original. Licensed under the MIT License, see [`LICENSE`](LICENSE).
 
 ## Differences from the original
 
