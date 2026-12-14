@@ -1,11 +1,15 @@
-'use strict';
-
 /** CPU, memory and load from /proc: the data `top`, `free` and `uptime` show. */
 
-const { format, readText, deltaSampler, wants } = require('./util');
+import type { DataSource, Reading, Want } from './types';
+import { deltaSampler, format, readText, wants } from './util';
 
-function parseProcStat(text) {
-    const cpus = new Map();
+interface CpuTimes {
+    idle: number;
+    total: number;
+}
+
+export function parseProcStat(text: string): Map<string, CpuTimes> {
+    const cpus = new Map<string, CpuTimes>();
     for (const line of text.split('\n')) {
         const m = /^(cpu\d*)\s+(.*)$/.exec(line);
         if (!m) continue;
@@ -18,10 +22,10 @@ function parseProcStat(text) {
     return cpus;
 }
 
-const cpuReadings = deltaSampler((cpus, prevCpus) => {
-    const readings = [];
+const cpuReadings = deltaSampler((cpus: Map<string, CpuTimes>, prevCpus: Map<string, CpuTimes> | null) => {
+    const readings: Reading[] = [];
     for (const [name, cur] of cpus) {
-        const prev = (prevCpus && prevCpus.get(name)) || { idle: 0, total: 0 };
+        const prev = prevCpus?.get(name) ?? { idle: 0, total: 0 };
         const dTotal = cur.total - prev.total;
         if (dTotal <= 0) continue;
         const value = Math.min(Math.max(100 * (1 - (cur.idle - prev.idle) / dTotal), 0), 100);
@@ -35,28 +39,28 @@ const cpuReadings = deltaSampler((cpus, prevCpus) => {
         });
     }
     // Keep the total first and threads in numeric order.
-    return readings.sort((a, b) => (a.id.endsWith('/total') ? -1 : b.id.endsWith('/total') ? 1
-        : parseInt(a.id.split('/').pop(), 10) - parseInt(b.id.split('/').pop(), 10)));
+    const threadNo = (r: Reading) => parseInt(r.id.split('/').pop() ?? '', 10);
+    return readings.sort((a, b) => (a.id.endsWith('/total') ? -1 : b.id.endsWith('/total') ? 1 : threadNo(a) - threadNo(b)));
 });
 
-function parseMeminfo(text) {
-    const kb = {};
+export function parseMeminfo(text: string): Reading[] {
+    const kb: Record<string, number> = {};
     for (const line of text.split('\n')) {
         const m = /^(\w+):\s+(\d+)/.exec(line);
         if (m) kb[m[1]] = Number(m[2]);
     }
-    const gib = (k) => k / (1024 * 1024);
-    const readings = [];
-    const add = (id, label, value, unit, decimals) => readings.push({
-        id: `system/${id}`, label, value, unit, text: format(value, decimals, unit),
-    });
+    const gib = (k: number) => k / (1024 * 1024);
+    const readings: Reading[] = [];
+    const add = (id: string, label: string, value: number, unit: string, decimals: number) =>
+        readings.push({ id: `system/${id}`, label, value, unit, text: format(value, decimals, unit) });
 
     if (kb.MemTotal) {
         // Same definition as `free`: used = total - available.
-        const used = kb.MemTotal - (kb.MemAvailable ?? kb.MemFree);
+        const available = kb.MemAvailable ?? kb.MemFree;
+        const used = kb.MemTotal - available;
         add('memory/percent', 'Memory / Used %', (100 * used) / kb.MemTotal, '%', 0);
         add('memory/used', 'Memory / Used', gib(used), 'GiB', 1);
-        add('memory/available', 'Memory / Available', gib(kb.MemAvailable ?? kb.MemFree), 'GiB', 1);
+        add('memory/available', 'Memory / Available', gib(available), 'GiB', 1);
         add('memory/total', 'Memory / Total', gib(kb.MemTotal), 'GiB', 1);
     }
     if (kb.SwapTotal) {
@@ -67,14 +71,20 @@ function parseMeminfo(text) {
     return readings;
 }
 
-function parseLoadavg(text) {
+export function parseLoadavg(text: string): Reading[] {
     const [l1, l5, l15] = text.trim().split(/\s+/).map(Number);
-    return [['1', l1], ['5', l5], ['15', l15]]
+    return (
+        [
+            ['1', l1],
+            ['5', l5],
+            ['15', l15],
+        ] as const
+    )
         .filter(([, v]) => Number.isFinite(v))
-        .map(([m, v]) => ({ id: `system/load/${m}`, label: `Load Average / ${m} min`, value: v, unit: '', text: format(v, 2, '') }));
+        .map(([m, v]) => ({ id: `system/load/${m}`, label: `Load Average / ${m} min`, value: v, unit: '', text: format(v, 2) }));
 }
 
-function parseCpuFreq(text) {
+export function parseCpuFreq(text: string): Reading[] {
     const mhz = [...text.matchAll(/^cpu MHz\s*:\s*([\d.]+)/gm)].map((m) => Number(m[1]));
     if (!mhz.length) return [];
     const avg = mhz.reduce((a, b) => a + b, 0) / mhz.length;
@@ -86,7 +96,7 @@ function parseCpuFreq(text) {
 }
 
 /** Read only the /proc files behind the wanted readings. */
-async function fetch(want) {
+async function fetch(want: Want): Promise<Reading[]> {
     const wantFreq = wants(want, 'system/cpu/mhz-');
     let wantUsage = !want;
     if (want) {
@@ -102,11 +112,12 @@ async function fetch(want) {
         wantMem ? readText('/proc/meminfo') : null,
     ]);
     return [
-        ...(stat ? cpuReadings(parseProcStat(stat), Date.now(), 0) : []), // jiffies; time unused
+        ...(stat ? cpuReadings(parseProcStat(stat), Date.now(), 0) : []), // jiffies: time is unused
         ...(cpuinfo ? parseCpuFreq(cpuinfo) : []),
         ...(loadavg ? parseLoadavg(loadavg) : []),
         ...(meminfo ? parseMeminfo(meminfo) : []),
     ];
 }
 
-module.exports = { fetch, label: 'System (CPU, memory, load)' };
+const system: DataSource = { id: 'system', label: 'System (CPU, memory, load)', fetch };
+export default system;

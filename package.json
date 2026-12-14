@@ -8,15 +8,24 @@
   "pluginId": "io.github.klaframboise.opendeck-sensors",
   "type": "commonjs",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "build": "node scripts/build.mjs build",
     "package": "node scripts/build.mjs package",
-    "install-plugin": "node scripts/build.mjs install"
+    "install-plugin": "node scripts/build.mjs install",
+    "typecheck": "tsc -p . --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "rm -rf build && tsc -p . && node --test 'build/test/**/*.test.js'"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/klaframboise/opendeck-sensors.git"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
   }
 }

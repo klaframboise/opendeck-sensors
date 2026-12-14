@@ -1,21 +1,24 @@
 #!/usr/bin/env node
+
 // Assemble the plugin bundle and optionally package or install it.
 //
-//   node scripts/build.mjs            build  dist/<id>.sdPlugin
+//   node scripts/build.mjs            compile, then build dist/<id>.sdPlugin
 //   node scripts/build.mjs package    build, then zip dist/<id>.streamDeckPlugin (needs `zip`)
 //   node scripts/build.mjs install    build, then copy into ~/.config/opendeck/plugins/
 //
+// TypeScript in src/ compiles to build/src/ (tsconfig.json), then:
+//
 // Repository -> bundle:
 //   plugin/        -> ./                      manifest, localization, property inspector
-//   src/           -> bin/                    Node.js code (manifest CodePath: bin/plugin.js)
+//   build/src/     -> bin/                    compiled code (manifest CodePath: bin/plugin.js)
 //   vendor/icons/  -> action/images/          icons from streamdeck-ohs (*.png only)
 //   vendor/sdpi/   -> propertyinspector/css/  Elgato's property inspector styles
 //
 // The bundle paths are part of the plugin's interface: OpenDeck stores the icon
 // and property inspector paths of every placed key, so they must not change.
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,12 +33,21 @@ const bundle = join(dist, bundleName);
 const LAYOUT = [
     // [repository dir, bundle dir, file filter]
     ['plugin', '.', () => true],
-    ['src', 'bin', () => true],
+    ['build/src', 'bin', (f) => !f.endsWith('.ts')],
     ['vendor/icons', 'action/images', (f) => !/\.[a-z0-9]+$/i.test(f) || f.endsWith('.png')],
     ['vendor/sdpi', 'propertyinspector/css', () => true],
 ];
 
+function compile() {
+    // Start clean so files of deleted sources don't linger in the bundle.
+    rmSync(join(root, 'build'), { recursive: true, force: true });
+    const tsc = join(root, 'node_modules', '.bin', 'tsc');
+    if (!existsSync(tsc)) throw new Error('TypeScript is not installed: run `npm install` first');
+    execFileSync(tsc, ['-p', root], { cwd: root, stdio: 'inherit' });
+}
+
 function build() {
+    compile();
     rmSync(bundle, { recursive: true, force: true });
     mkdirSync(bundle, { recursive: true });
     for (const [from, to, keep] of LAYOUT) {

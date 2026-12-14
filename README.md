@@ -1,5 +1,7 @@
 # OpenDeck Sensors: hardware sensors for Linux on OpenDeck / Stream Deck
 
+[![CI](https://github.com/klaframboise/opendeck-sensors/actions/workflows/ci.yml/badge.svg)](https://github.com/klaframboise/opendeck-sensors/actions/workflows/ci.yml)
+
 A port of [streamdeck-ohs](https://github.com/atcurtis/streamdeck-ohs) for Linux. Instead of
 reading [Open Hardware Monitor](https://openhardwaremonitor.org/)'s HTTP endpoint, each key shows a
 live reading from:
@@ -35,7 +37,7 @@ supports Node.js plugins with the Stream Deck SDK v2 protocol.
   the min and max observed since it started, like OHM's Min/Max columns.
 - An optional caption on each key, with a choice of font, size, colour, top/bottom position and bold
 - Pressing a key clears its graph and resets the observed range
-- No npm dependencies
+- No runtime dependencies: the bundle is plain Node.js
 - Light on the system; see [Performance](#performance)
 
 ## Requirements
@@ -43,37 +45,46 @@ supports Node.js plugins with the Stream Deck SDK v2 protocol.
 - Linux. For motherboard sensors, the right kernel drivers loaded (`sensors-detect` from
   lm-sensors finds them; the `sensors` program itself isn't needed). For NVIDIA readings, the
   NVIDIA driver with `nvidia-smi`.
-- Node.js 22+ on `PATH` (OpenDeck launches the plugin with `node`)
+- Node.js 26+ on `PATH` (OpenDeck launches the plugin with `node`)
 
 ## Build and install
 
 ```sh
-npm run build            # assemble dist/io.github.klaframboise.opendeck-sensors.sdPlugin
+npm install              # TypeScript, for building (the plugin itself has no dependencies)
+npm run build            # compile and assemble dist/io.github.klaframboise.opendeck-sensors.sdPlugin
 npm run install-plugin   # build, then copy it into ~/.config/opendeck/plugins/
 npm run package          # build, then zip dist/io.github.klaframboise.opendeck-sensors.streamDeckPlugin (needs `zip`)
 ```
 
-No dependencies to install. After `install-plugin`, restart OpenDeck and drag
+After `install-plugin`, restart OpenDeck and drag
 **OpenDeck Sensors → Hardware Sensor** onto a key. If a source fails, the property inspector
 lists the error. The `.streamDeckPlugin` file can be installed from OpenDeck's plugin manager.
 
 OpenDeck refuses (HTTP 403) to serve plugin files whose real path is outside its plugins
 folder, so install a copy, never a symlink to `dist/`.
 
+## Contributing
+
+New data sources are one TypeScript module implementing a small interface. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for a walkthrough and the rules sources follow.
+
 ## Layout
 
 ```
-src/                         plugin code (Node.js, CommonJS)
-  plugin.js                  entry point: websocket protocol, per-key state, polling
-  render.js                  SVG renderers for text/dial/line/fill
-  sources/index.js           source registry, fetchAll(want)
-  sources/system.js          /proc/stat, meminfo, loadavg, cpuinfo
-  sources/disk.js            /proc/diskstats, statfs
-  sources/net.js             /proc/net/dev, /sys/class/net, /proc/net/wireless (iw for bitrate)
-  sources/hwmon.js           /sys/class/hwmon + sensors.conf
-  sources/nvidia.js          long-running nvidia-smi
-  sources/upower.js          upower -d (cached)
-  sources/nut.js             upsd TCP client
+src/                         plugin code (TypeScript, compiled to CommonJS in build/)
+  plugin.ts                  entry point: websocket protocol, per-key state, polling
+  render.ts                  SVG renderers for text/dial/line/fill
+  sources/types.ts           the DataSource and Reading interfaces every source implements
+  sources/registry.ts        the list of sources, fetchAll(want)
+  sources/util.ts            shared helpers: formatting, rate sampling, running programs
+  sources/system.ts          /proc/stat, meminfo, loadavg, cpuinfo
+  sources/disk.ts            /proc/diskstats, statfs
+  sources/net.ts             /proc/net/dev, /sys/class/net, /proc/net/wireless (iw for bitrate)
+  sources/hwmon.ts           /sys/class/hwmon + sensors.conf
+  sources/nvidia.ts          long-running nvidia-smi
+  sources/upower.ts          upower -d (cached)
+  sources/nut.ts             upsd TCP client
+test/                        unit tests for parsers; contract test run against every source
 plugin/                      static files copied into the bundle as-is
   manifest.json, en.json
   propertyinspector/index.html  settings UI
@@ -82,10 +93,11 @@ vendor/                      third-party files kept unmodified; see vendor/READM
   sdpi/                      property inspector styles (Elgato's plugin template)
 scripts/build.mjs            build / package / install
 scripts/setup-nut.sh         NUT setup for a USB UPS
-dist/                        build output (not checked in)
+build/, dist/                compiler and bundle output (not checked in)
 ```
 
-`scripts/build.mjs` assembles the bundle: `plugin/` at its root, `src/` as `bin/`,
+`scripts/build.mjs` compiles `src/` and assembles the bundle: `plugin/` at its root, the compiled
+code as `bin/`,
 `vendor/icons/` as `action/images/` and `vendor/sdpi/` as `propertyinspector/css/`. Those bundle
 paths are stored by OpenDeck for every placed key, so they stay fixed even if the repository
 layout changes.

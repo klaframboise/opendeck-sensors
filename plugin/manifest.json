@@ -17,7 +17,7 @@
   "Author": "klaframboise",
   "CodePath": "bin/plugin.js",
   "Nodejs": {
-    "Version": "22"
+    "Version": "26"
   },
   "PropertyInspectorPath": "propertyinspector/index.html",
   "Description": "Hardware sensor readings from lm-sensors and nvidia-smi",
