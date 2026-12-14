@@ -17,7 +17,7 @@
     "typecheck": "tsc -p . --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test": "rm -rf build && tsc -p . && node --test 'build/test/**/*.test.js'"
+    "test": "rm -rf build && tsc -p . && node --test 'build/test/**/*.test.js' 'scripts/**/*.test.mjs'"
   },
   "repository": {
     "type": "git",

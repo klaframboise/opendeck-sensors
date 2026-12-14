@@ -141,5 +141,10 @@ handles the poll and the sensor list sampling at nearly the same moment.
 1. Set the new version in both `package.json` and `plugin/manifest.json`, and commit.
 2. Tag and push: `git tag v1.0.1 && git push origin main v1.0.1`.
 
-The release workflow checks that the tag matches both versions, runs the checks, and attaches
-the `.streamDeckPlugin` file to a GitHub Release with generated notes.
+The release workflow checks that the tag matches both versions, runs the checks, and publishes
+a GitHub Release with the `.streamDeckPlugin` file. Its notes list the commits since the
+previous release tag, so write commit subjects that read well in a changelog. Preview them with
+`node scripts/release-notes.mjs v1.0.1` after tagging locally.
+
+To regenerate an existing release's notes, run the Release workflow by hand from the Actions
+tab with the tag. Give "since" to start after a commit other than the previous release tag.

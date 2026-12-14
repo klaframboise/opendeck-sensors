@@ -1,20 +1,38 @@
 name: Release
 
-# Push a tag matching the version in package.json and plugin/manifest.json:
+# Publish: push a tag matching the version in package.json and plugin/manifest.json:
 #   git tag v1.0.1 && git push origin v1.0.1
+#
+# Regenerate an existing release's notes: run this workflow by hand (Actions >
+# Release > Run workflow) with the tag, and optionally the commit to start
+# after when it shouldn't be the previous release tag.
+#
+# Notes list the commits in the release; see scripts/release-notes.mjs.
+
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose notes to regenerate (e.g. v1.0.0)
+        required: true
+      since:
+        description: Start after this tag or commit instead of the previous release tag (optional)
+        required: false
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history and tags, for the release notes
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -32,7 +50,33 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run package
+      - name: Write release notes
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" | tee release-notes.md
       - uses: softprops/action-gh-release@v3
         with:
           files: dist/*.streamDeckPlugin
-          generate_release_notes: true
+          body_path: release-notes.md
+
+  regenerate-notes:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Write release notes
+        env:
+          TAG: ${{ inputs.tag }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || { echo "::error::no tag $TAG"; exit 1; }
+          node scripts/release-notes.mjs "$TAG" ${SINCE:+--since "$SINCE"} | tee release-notes.md
+      - name: Update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release edit "$TAG" --notes-file release-notes.md
