@@ -5,8 +5,7 @@
  *   node bin/plugin.js -port N -pluginUUID U -registerEvent E -info JSON
  */
 
-import type { HistoryPoint } from './render';
-import { render } from './render';
+import { type HistoryPoint, isTile, render, tileRange } from './render';
 import { disposeAll, fetchAll, sourceLabels } from './sources/registry';
 import type { Reading } from './sources/types';
 
@@ -55,6 +54,8 @@ const DEFAULTS = {
     sensor_valuecolour: '#ff8800',
     sensor_minimum: '',
     sensor_maximum: '',
+    alert_above: '',
+    alert_below: '',
     sensor_label: '',
     sensor_label_font: '',
     sensor_label_size: '18',
@@ -94,6 +95,9 @@ function draw(context: string): void {
     const s = key.settings;
     const { last } = key;
     const seen = observed.get(s.sensor_name) ?? { min: 0, max: 0 };
+    const range = isTile(s.sensor_type) ? tileRange(s.sensor_type, last?.unit ?? '', seen) : seen;
+    const above = parseLimit(s.alert_above);
+    const below = parseLimit(s.alert_below);
 
     let text = last?.text ?? '';
     if (!s.sensor_name) text = 'Pick a sensor';
@@ -103,8 +107,8 @@ function draw(context: string): void {
         type: s.sensor_type,
         text,
         value: last?.value ?? 0,
-        min: parseLimit(s.sensor_minimum) ?? seen.min,
-        max: parseLimit(s.sensor_maximum) ?? seen.max,
+        min: parseLimit(s.sensor_minimum) ?? range.min,
+        max: parseLimit(s.sensor_maximum) ?? range.max,
         history: key.history,
         maxHistory: MAX_HISTORY,
         background: s.sensor_background,
@@ -112,6 +116,7 @@ function draw(context: string): void {
         gradicule: s.sensor_gradicule,
         fillColour: s.sensor_fillcolour,
         valueColour: s.sensor_valuecolour,
+        alert: last !== null && ((above !== null && last.value >= above) || (below !== null && last.value <= below)),
         label: {
             text: s.sensor_label,
             font: s.sensor_label_font,

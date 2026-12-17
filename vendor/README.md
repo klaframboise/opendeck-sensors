@@ -19,7 +19,7 @@ Memory, Inc (Elgato's plugin template) and Copyright 2022 Xiphis, A T Curtis (st
 Files that were rewritten for this port, and so live in `src/` and `plugin/`, but still follow
 the original's design:
 
-- `src/render.ts`: the Text, Line and Fill renderers are ports of the canvas drawing in
+- `src/render/classic.ts` and the helpers in `src/render/svg.ts`: the Text, Line and Fill renderers are ports of the canvas drawing in
   streamdeck-ohs's `js/app.js`; the Dial imitates the look of the
   [pureknob](https://github.com/andrepxx/pure-knob) control it used.
 - `src/plugin.ts`: the per-key settings (colours, min/max, display type) and their

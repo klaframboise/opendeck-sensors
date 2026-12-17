@@ -13,6 +13,7 @@
 //   build/src/     -> bin/                    compiled code (manifest CodePath: bin/plugin.js)
 //   vendor/icons/  -> action/images/          icons from streamdeck-ohs (*.png only)
 //   vendor/sdpi/   -> propertyinspector/css/  Elgato's property inspector styles
+//   LICENSE        -> ./                      the MIT notices must accompany every copy
 //
 // The bundle paths are part of the plugin's interface: OpenDeck stores the icon
 // and property inspector paths of every placed key, so they must not change.
@@ -36,6 +37,7 @@ const LAYOUT = [
     ['build/src', 'bin', (f) => !f.endsWith('.ts')],
     ['vendor/icons', 'action/images', (f) => !/\.[a-z0-9]+$/i.test(f) || f.endsWith('.png')],
     ['vendor/sdpi', 'propertyinspector/css', () => true],
+    ['LICENSE', 'LICENSE', () => true],
 ];
 
 function compile() {

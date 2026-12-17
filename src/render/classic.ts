@@ -1,81 +1,10 @@
 /**
- * SVG ports of the original plugin's canvas renderers (text, dial, line, fill).
- * OpenDeck rasterises SVG key images with resvg, so no canvas is needed.
+ * The Text, Dial, Line and Fill styles: SVG ports of the canvas renderers in
+ * streamdeck-ohs by Antony T Curtis (Xiphis) and contributors (MIT, see
+ * LICENSE). The Dial imitates the pureknob control it used.
  */
 
-const SIZE = 144;
-const FONT = "'Fira Sans', 'Open Sans', 'Liberation Sans', sans-serif";
-
-export type DisplayType = 'text' | 'knob' | 'line' | 'fill';
-
-export interface HistoryPoint {
-    value: number;
-    /** Running sample number, used to place the graph's vertical ticks. */
-    ordinal: number;
-}
-
-export interface Caption {
-    text: string;
-    /** Font family; empty for the default. */
-    font: string;
-    size: number;
-    colour: string;
-    position: 'top' | 'bottom';
-    bold: boolean;
-}
-
-export interface RenderInput {
-    type: DisplayType | string;
-    text: string;
-    value: number;
-    min: number;
-    max: number;
-    history: readonly HistoryPoint[];
-    maxHistory: number;
-    background: string;
-    foreground: string;
-    gradicule: string;
-    fillColour: string;
-    valueColour: string;
-    label: Caption;
-}
-
-const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-function esc(s: unknown): string {
-    return String(s).replace(/[&<>"']/g, (c) => ENTITIES[c]);
-}
-
-/** Font size that fits `text` across the key, capped at `max`. */
-function fitFont(text: string, max: number): number {
-    return Math.min(max, (1.7 * SIZE) / Math.max(text.length, 1));
-}
-
-function svg(body: string, background: string): string {
-    return (
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
-        `<rect width="${SIZE}" height="${SIZE}" fill="${esc(background)}"/>${body}</svg>`
-    );
-}
-
-/** Centred text with an outline in the background colour, so it stays legible over graphs. */
-function outlinedText(
-    text: string,
-    x: number,
-    y: number,
-    size: number,
-    colour: string,
-    outline: string,
-    outlineWidth: number,
-    font = FONT,
-    weight = 'normal',
-): string {
-    const common = `x="${x}" y="${y}" font-family="${esc(font)}" font-weight="${weight}" font-size="${size.toFixed(1)}" text-anchor="middle" dominant-baseline="central"`;
-    return (
-        `<text ${common} fill="none" stroke="${esc(outline)}" stroke-width="${outlineWidth}" stroke-linejoin="round">${esc(text)}</text>` +
-        `<text ${common} fill="${esc(colour)}">${esc(text)}</text>`
-    );
-}
+import { type Caption, esc, FONT, fitFont, outlinedText, type RenderInput, SIZE, svg } from './svg';
 
 /** Space the caption takes at the top or bottom of the key (0 if none there). */
 function captionBand(s: RenderInput, position: Caption['position']): number {
@@ -166,23 +95,19 @@ function renderGraph(s: RenderInput, fill: boolean): string {
     return body;
 }
 
-/** Draw a key and return it as an SVG data URL. */
-export function render(s: RenderInput): string {
-    let body: string;
+export function renderClassic(s: RenderInput): string {
+    return svg(classicBody(s) + caption(s), s.background);
+}
+
+function classicBody(s: RenderInput): string {
     switch (s.type) {
         case 'knob':
-            body = renderKnob(s);
-            break;
+            return renderKnob(s);
         case 'line':
-            body = renderGraph(s, false);
-            break;
+            return renderGraph(s, false);
         case 'fill':
-            body = renderGraph(s, true);
-            break;
+            return renderGraph(s, true);
         default:
-            body = renderText(s);
-            break;
+            return renderText(s);
     }
-    const out = svg(body + caption(s), s.background);
-    return `data:image/svg+xml;base64,${Buffer.from(out).toString('base64')}`;
 }

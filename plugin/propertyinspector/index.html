@@ -28,10 +28,17 @@
     <div class="sdpi-item">
       <div class="sdpi-item-label">Display</div>
       <select class="sdpi-item-value select" id="sensor_type">
-        <option value="text">Text</option>
-        <option value="knob">Dial</option>
-        <option value="line">Line</option>
-        <option value="fill">Fill</option>
+        <optgroup label="Tiles">
+          <option value="tile-trend">Tile: trend</option>
+          <option value="tile-level">Tile: level</option>
+          <option value="tile-history">Tile: history</option>
+        </optgroup>
+        <optgroup label="Classic">
+          <option value="text" selected>Text</option>
+          <option value="knob">Dial</option>
+          <option value="line">Line</option>
+          <option value="fill">Fill</option>
+        </optgroup>
       </select>
     </div>
 
@@ -119,12 +126,23 @@
 
     <div class="sdpi-item">
       <div class="sdpi-item-label">Minimum Value</div>
-      <input type="number" class="sdpi-item-value" id="sensor_minimum" placeholder="observed min">
+      <input type="number" class="sdpi-item-value" id="sensor_minimum" placeholder="automatic">
     </div>
 
     <div class="sdpi-item">
       <div class="sdpi-item-label">Maximum Value</div>
-      <input type="number" class="sdpi-item-value" id="sensor_maximum" placeholder="observed max">
+      <input type="number" class="sdpi-item-value" id="sensor_maximum" placeholder="automatic">
+    </div>
+
+    <div id="tile_options" style="display:none">
+      <div class="sdpi-item">
+        <div class="sdpi-item-label">Alert at or above</div>
+        <input type="number" step="any" class="sdpi-item-value" id="alert_above" placeholder="never">
+      </div>
+      <div class="sdpi-item">
+        <div class="sdpi-item-label">Alert at or below</div>
+        <input type="number" step="any" class="sdpi-item-value" id="alert_below" placeholder="never">
+      </div>
     </div>
 
   </div>
@@ -136,6 +154,7 @@
       'sensor_name', 'sensor_type', 'sensor_background', 'sensor_foreground',
       'sensor_gradicule', 'sensor_fillcolour', 'sensor_valuecolour',
       'sensor_minimum', 'sensor_maximum',
+      'alert_above', 'alert_below',
       'sensor_label', 'sensor_label_font', 'sensor_label_size', 'sensor_label_colour',
       'sensor_label_position', 'sensor_label_bold',
     ];
@@ -156,6 +175,12 @@
       send('sendToPlugin', { request: 'listSensors' });
     }
 
+    /** Alert limits only apply to the tile styles. */
+    function showStyleOptions() {
+      const tile = document.getElementById('sensor_type').value.startsWith('tile-');
+      document.getElementById('tile_options').style.display = tile ? '' : 'none';
+    }
+
     function showSettings() {
       for (const id of FIELDS) {
         const el = document.getElementById(id);
@@ -163,6 +188,7 @@
         if (el.type === 'checkbox') el.checked = settings[id] === 'true';
         else el.value = settings[id];
       }
+      showStyleOptions();
     }
 
     function populateSensors(sensors, errors) {
@@ -200,6 +226,7 @@
       // Text fields update the key as you type; everything else on change.
       el.addEventListener(el.type === 'text' ? 'input' : 'change', () => {
         settings[id] = el.type === 'checkbox' ? String(el.checked) : el.value;
+        if (id === 'sensor_type') showStyleOptions();
         send('setSettings', settings);
       });
     }
