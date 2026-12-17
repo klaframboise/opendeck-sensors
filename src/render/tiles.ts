@@ -1,6 +1,8 @@
 /**
- * The tile styles: a rounded card tinted with an accent colour, showing a
- * large value with a small unit.
+ * The tile styles: a rounded card showing a large value with a small
+ * unit. They use the key's colours like the classic styles do: Foreground for
+ * lines, the border and the card's tint, Filling for areas, Gradicule for the
+ * level marks.
  *
  *   tile-trend    value above a chart of the recent history
  *   tile-level    the card fills up to the current value
@@ -110,10 +112,8 @@ function level(s: RenderInput, accent: string): string {
     const line = `M${LEFT} ${n(y)} C${n(LEFT + third)} ${n(y - 2 * swell)} ${n(RIGHT - third)} ${n(y + 2 * swell)} ${RIGHT} ${n(y)}`;
     // Quarter marks on the right edge, to read the level against.
     const marks = [0.25, 0.5, 0.75].map((q) => `M${RIGHT - 8} ${n(BOTTOM - q * (BOTTOM - TOP))} H${RIGHT}`).join(' ');
-    return (
-        (f > 0 ? surface(line, LEFT, RIGHT, accent) : '') +
-        `<path d="${marks}" stroke="${esc(s.tile.text)}" stroke-opacity="0.35" stroke-width="2"/>`
-    );
+    const fill = f > 0 ? surface(line, LEFT, RIGHT, accent) : '';
+    return `${fill}<path d="${marks}" stroke="${esc(s.gradicule)}" stroke-width="2"/>`;
 }
 
 function historyFill(s: RenderInput, accent: string): string {
@@ -127,13 +127,14 @@ function historyFill(s: RenderInput, accent: string): string {
 function text(content: string, y: number, size: number, colour: string, s: RenderInput, font: string, bold: boolean): string {
     const attrs = `x="${SIZE / 2}" y="${n(y + size * 0.35)}" text-anchor="middle" font-family="${esc(font)}" font-weight="${bold ? 'bold' : 'normal'}" font-size="${n(size)}"`;
     return (
-        `<text ${attrs} fill="none" stroke="${esc(s.tile.background)}" stroke-opacity="0.6" stroke-width="4" stroke-linejoin="round">${content}</text>` +
+        `<text ${attrs} fill="none" stroke="${esc(s.background)}" stroke-opacity="0.6" stroke-width="4" stroke-linejoin="round">${content}</text>` +
         `<text ${attrs} fill="${esc(colour)}">${content}</text>`
     );
 }
 
 export function renderTile(s: RenderInput): string {
-    const accent = esc(s.alert ? ALERT : s.tile.accent);
+    const accent = esc(s.alert ? ALERT : s.foreground);
+    const filling = esc(s.alert ? ALERT : s.fillColour);
     const isTrend = s.type === 'tile-trend';
 
     let graphic = '';
@@ -163,15 +164,15 @@ export function renderTile(s: RenderInput): string {
     const unitSpan = unit
         ? `<tspan dx="${n(size * 0.1)}" font-size="${n(Math.max(size * UNIT_SCALE, 12))}" fill-opacity="0.75">${esc(unit)}</tspan>`
         : '';
-    const value = text(esc(number) + unitSpan, (top + bottom) / 2, size, s.tile.text, s, FONT, true);
+    const value = text(esc(number) + unitSpan, (top + bottom) / 2, size, s.valueColour, s, FONT, true);
 
     const card = `x="${LEFT}" y="${TOP}" width="${RIGHT - LEFT}" height="${BOTTOM - TOP}" rx="${RADIUS}"`;
-    const gradient = (id: string, from: number, to: number) =>
-        `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${accent}" stop-opacity="${from}"/><stop offset="1" stop-color="${accent}" stop-opacity="${to}"/></linearGradient>`;
+    const gradient = (id: string, colour: string, from: number, to: number) =>
+        `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${colour}" stop-opacity="${from}"/><stop offset="1" stop-color="${colour}" stop-opacity="${to}"/></linearGradient>`;
     return (
         `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
-        `<defs>${gradient('tint', s.alert ? 0.4 : 0.2, 0.04)}${gradient('fade', 0.45, 0)}${gradient('fill', s.type === 'tile-history' ? 0.55 : 0.75, 0.35)}<clipPath id="card"><rect ${card}/></clipPath></defs>` +
-        `<rect width="${SIZE}" height="${SIZE}" fill="#000000"/><rect ${card} fill="${esc(s.tile.background)}"/><rect ${card} fill="url(#tint)"/>` +
+        `<defs>${gradient('tint', accent, s.alert ? 0.4 : 0.2, 0.04)}${gradient('fade', filling, 0.45, 0)}${gradient('fill', filling, s.type === 'tile-history' ? 0.55 : 0.75, 0.35)}<clipPath id="card"><rect ${card}/></clipPath></defs>` +
+        `<rect width="${SIZE}" height="${SIZE}" fill="#000000"/><rect ${card} fill="${esc(s.background)}"/><rect ${card} fill="url(#tint)"/>` +
         `<g clip-path="url(#card)">${graphic}</g>` +
         `<rect ${card} fill="none" stroke="${accent}" stroke-opacity="${s.alert ? 1 : 0.45}" stroke-width="${s.alert ? 3 : 1.5}"/>` +
         `${value}${captionText}</svg>`

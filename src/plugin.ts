@@ -54,9 +54,6 @@ const DEFAULTS = {
     sensor_valuecolour: '#ff8800',
     sensor_minimum: '',
     sensor_maximum: '',
-    tile_accent: '#35b6e6',
-    tile_text: '#ffffff',
-    tile_background: '#12161c',
     alert_above: '',
     alert_below: '',
     sensor_label: '',
@@ -119,7 +116,6 @@ function draw(context: string): void {
         gradicule: s.sensor_gradicule,
         fillColour: s.sensor_fillcolour,
         valueColour: s.sensor_valuecolour,
-        tile: { accent: s.tile_accent, text: s.tile_text, background: s.tile_background },
         alert: last !== null && ((above !== null && last.value >= above) || (below !== null && last.value <= below)),
         label: {
             text: s.sensor_label,

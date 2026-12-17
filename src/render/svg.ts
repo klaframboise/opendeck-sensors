@@ -19,12 +19,6 @@ export interface Caption {
     bold: boolean;
 }
 
-export interface TileColours {
-    accent: string;
-    text: string;
-    background: string;
-}
-
 export interface RenderInput {
     /** Display style, as saved in the key's settings. */
     type: string;
@@ -39,8 +33,6 @@ export interface RenderInput {
     gradicule: string;
     fillColour: string;
     valueColour: string;
-    /** Colours of the tile styles. */
-    tile: TileColours;
     /** The value is past one of the key's alert limits. */
     alert: boolean;
     label: Caption;

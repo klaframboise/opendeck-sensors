@@ -21,7 +21,6 @@ function draw(over: Partial<RenderInput>): string {
         gradicule: '#181818',
         fillColour: '#ff8800',
         valueColour: '#ff8800',
-        tile: { accent: '#35b6e6', text: '#ffffff', background: '#12161c' },
         alert: false,
         label: { text: '', font: '', size: 18, colour: '#ffffff', position: 'top', bold: false },
         ...over,
@@ -51,6 +50,11 @@ describe('render', () => {
     });
 
     for (const type of TILES) {
+        it(`${type}: uses the key's colours`, () => {
+            const svg = draw({ type, background: '#010101', foreground: '#020202', fillColour: '#030303', valueColour: '#040404' });
+            for (const colour of ['#010101', '#020202', '#030303', '#040404']) assert.ok(svg.includes(colour), `${colour} unused`);
+        });
+
         it(`${type}: never draws NaN, whatever the range and history`, () => {
             for (const history of [[], [{ value: 5, ordinal: 0 }]]) {
                 for (const [min, max] of [
@@ -71,7 +75,7 @@ describe('render', () => {
                 label: { text: '<a&b>', font: '', size: 18, colour: '#fff', position: 'top', bold: false },
             });
             assert.match(svg, /#ff3b4e/);
-            assert.doesNotMatch(svg, /#35b6e6/);
+            assert.doesNotMatch(svg, /#ff8800(?!">43)/); // only the value keeps its colour
             assert.match(svg, /&lt;a&amp;b&gt;/);
         });
     }
