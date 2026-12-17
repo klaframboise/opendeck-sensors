@@ -72,10 +72,12 @@ describe('render', () => {
             const svg = draw({
                 type,
                 alert: true,
+                foreground: '#020202',
+                fillColour: '#030303',
                 label: { text: '<a&b>', font: '', size: 18, colour: '#fff', position: 'top', bold: false },
             });
             assert.match(svg, /#ff3b4e/);
-            assert.doesNotMatch(svg, /#ff8800(?!">43)/); // only the value keeps its colour
+            assert.doesNotMatch(svg, /#020202|#030303/); // replaced by the alert colour
             assert.match(svg, /&lt;a&amp;b&gt;/);
         });
     }

@@ -1,8 +1,8 @@
 /**
  * The tile styles: a rounded card showing a large value with a small
  * unit. They use the key's colours like the classic styles do: Foreground for
- * lines, the border and the card's tint, Filling for areas, Gradicule for the
- * level marks.
+ * lines, the border and the card's tint, Filling for areas, Value Text for the
+ * value and the level marks.
  *
  *   tile-trend    value above a chart of the recent history
  *   tile-level    the card fills up to the current value
@@ -110,10 +110,14 @@ function level(s: RenderInput, accent: string): string {
     const swell = 5 * Math.min(1, 8 * f, 8 * (1 - f));
     const third = (RIGHT - LEFT) / 3;
     const line = `M${LEFT} ${n(y)} C${n(LEFT + third)} ${n(y - 2 * swell)} ${n(RIGHT - third)} ${n(y + 2 * swell)} ${RIGHT} ${n(y)}`;
-    // Quarter marks on the right edge, to read the level against.
-    const marks = [0.25, 0.5, 0.75].map((q) => `M${RIGHT - 8} ${n(BOTTOM - q * (BOTTOM - TOP))} H${RIGHT}`).join(' ');
+    // Quarter marks on the right edge, to read the level against. Outlined like
+    // the value, so they show on both the empty and the filled part.
+    const marks = [0.25, 0.5, 0.75].map((q) => `M${RIGHT - 11} ${n(BOTTOM - q * (BOTTOM - TOP))} H${RIGHT}`).join(' ');
     const fill = f > 0 ? surface(line, LEFT, RIGHT, accent) : '';
-    return `${fill}<path d="${marks}" stroke="${esc(s.gradicule)}" stroke-width="2"/>`;
+    return (
+        `${fill}<path d="${marks}" stroke="${esc(s.background)}" stroke-opacity="0.6" stroke-width="5"/>` +
+        `<path d="${marks}" stroke="${esc(s.valueColour)}" stroke-opacity="0.8" stroke-width="2.5"/>`
+    );
 }
 
 function historyFill(s: RenderInput, accent: string): string {
