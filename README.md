@@ -32,9 +32,16 @@ supports Node.js plugins with the Stream Deck SDK v2 protocol.
 ## Features
 
 - Multiple keys, each showing a different sensor
-- Four display styles carried over from the original: **Text**, **Dial**, **Line** graph and **Fill** graph
+- Three tile styles, for any sensor: **Trend** (value above a chart of the last minute),
+  **Level** (the tile fills up to the value) and **History** (the fill follows the last minute)
+
+  ![Trend, Level and History tiles](docs/tiles.png)
+- Tiles can turn red when the value reaches an upper or lower limit, e.g. a temperature at or
+  above 85 or a UPS battery at or below 30
+- Four classic styles carried over from the original: **Text**, **Dial**, **Line** graph and **Fill** graph
 - Configurable colours and an optional fixed min/max range. With no range set, the plugin uses
-  the min and max observed since it started, like OHM's Min/Max columns.
+  the min and max observed since it started, like OHM's Min/Max columns. On tiles, percentages
+  and temperatures default to 0–100, and other Level tiles start at 0.
 - An optional caption on each key, with a choice of font, size, colour, top/bottom position and bold
 - Pressing a key clears its graph and resets the observed range
 - No runtime dependencies: the bundle is plain Node.js
@@ -73,7 +80,9 @@ New data sources are one TypeScript module implementing a small interface. See
 ```
 src/                         plugin code (TypeScript, compiled to CommonJS in build/)
   plugin.ts                  entry point: websocket protocol, per-key state, polling
-  render.ts                  SVG renderers for text/dial/line/fill
+  render/tiles.ts            SVG renderer for the tile styles
+  render/classic.ts          SVG renderers for text/dial/line/fill (from streamdeck-ohs)
+  render/svg.ts              types and SVG helpers shared by both
   sources/types.ts           the DataSource and Reading interfaces every source implements
   sources/registry.ts        the list of sources, fetchAll(want)
   sources/util.ts            shared helpers: formatting, rate sampling, running programs
@@ -151,7 +160,13 @@ Hardware Monitor plugin for Stream Deck by Antony T Curtis (Xiphis) and contribu
 history is kept in this repository's git log. The plugin's icons and the property inspector
 stylesheet are theirs (the stylesheet originally from Elgato's plugin template) and are kept
 unchanged in [`vendor/`](vendor/README.md), which also lists the files in `src/` and `plugin/`
-derived from the original. Licensed under the MIT License, see [`LICENSE`](LICENSE).
+derived from the original.
+
+The tile styles are this project's own code. Their look was inspired by Maciej Spiechowicz's
+[opendeck-system-monitor](https://github.com/MSpiechowicz/opendeck-system-monitor); no code or
+artwork from it is used.
+
+Licensed under the MIT License, see [`LICENSE`](LICENSE).
 
 ## Differences from the original
 
