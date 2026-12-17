@@ -162,9 +162,8 @@ stylesheet are theirs (the stylesheet originally from Elgato's plugin template) 
 unchanged in [`vendor/`](vendor/README.md), which also lists the files in `src/` and `plugin/`
 derived from the original.
 
-The tile styles are this project's own code. Their look was inspired by Maciej Spiechowicz's
-[opendeck-system-monitor](https://github.com/MSpiechowicz/opendeck-system-monitor); no code or
-artwork from it is used.
+The tile styles were inspired by Maciej Spiechowicz's
+[opendeck-system-monitor](https://github.com/MSpiechowicz/opendeck-system-monitor).
 
 Licensed under the MIT License, see [`LICENSE`](LICENSE).
 
